@@ -165,7 +165,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
     )
     {
         var endpoint = GameEndpoint.Parse(server.GameAddress);
-        var start = CreateExecutableStartInfo(root, Path.Combine(root, "tq", "bin64", "exefile.exe"), session.AccountId);
+        var start = CreateExecutableStartInfo(root, Path.Combine(root, "tq", "bin64", "exefile.exe"), session.AccountId, pilotId);
         // The pinned client accepts game port separately from the server hostname.
         var arguments = new List<string>
         {
@@ -192,7 +192,7 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         return start;
     }
 
-    internal static ProcessStartInfo CreateExecutableStartInfo(string root, string executable, long accountId)
+    internal static ProcessStartInfo CreateExecutableStartInfo(string root, string executable, long accountId, long? pilotId = null)
     {
         bool isLinux = OperatingSystem.IsLinux();
         if (!OperatingSystem.IsWindows() && !isLinux)
@@ -216,18 +216,21 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
             }
 
             start.Environment["WINEPREFIX"] = winePrefix;
-            start.Environment["WINEDLLOVERRIDES"] = "winebrowser.exe=d";
+            start.Environment["WINEDLLOVERRIDES"] = "winebrowser.exe=d;winemenubuilder.exe=d";
             start.Environment["WINEDEBUG"] = "-all";
             start.Environment["PIPEWIRE_LATENCY"] = "2048/48000";
             start.Environment["DXVK_LOG_LEVEL"] = "error";
-            start.Environment["DRI_PRIME"] = "0";
+            start.Environment["DXVK_CONFIG"] = "dxgi.maxFrameRate = 30";
+            start.Environment["DXVK_STATE_CACHE"] = "1";
+            start.Environment["DXVK_STATE_CACHE_PATH"] = $"/tmp/dxvk-cache-{Guid.NewGuid():N}";
+            // start.Environment["DRI_PRIME"] = "0";
             start.Environment["LD_PRELOAD"] = "";
-            start.Environment["WINEESYNC"] = "0";
-            start.Environment["WINEFSYNC"] = "0";
+            start.Environment["WINEESYNC"] = "1";
+            start.Environment["WINEFSYNC"] = "1";
             start.Environment["MESA_DEBUG"] = "silent";
             start.Environment["EGL_LOG_LEVEL"] = "fatal";
             start.Environment["__EGL_VENDOR_LIBRARY_FILENAMES"] = "/usr/share/glvnd/egl_vendor.d/10_nvidia.json";
-            start.Environment["__NV_PRIME_RENDER_OFFLOAD"] = "1";
+            // start.Environment["__NV_PRIME_RENDER_OFFLOAD"] = "1";
             start.Environment["__GLX_VENDOR_LIBRARY_NAME"] = "nvidia";
             start.Environment["DXVK_FILTER_DEVICE_NAME"] = "NVIDIA GeForce GTX 1070";
             start.Environment["__GL_SHADER_DISK_CACHE"] = "1";
@@ -235,6 +238,11 @@ public sealed class ClientProcesses(ClientBuild build) : IClientLauncher
         }
 
         start.Environment["EDEN_ACCOUNT_ID"] = accountId.ToString();
+
+        if (pilotId is { } id)
+        {
+            start.Environment["EDEN_PILOT_ID"] = id.ToString();
+        }
 
         return start;
     }
